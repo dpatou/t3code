@@ -10188,6 +10188,7 @@
   "10a85bb6ce4c7947": [["count", "plural", { "one": "day", "other": "days" }]],
   "4982cc81f15d2b83": [["count", "plural", { "one": "day", "other": "days" }]],
   "14c0cbf099871015": "In",
+  "2f1e9879cf893075": "At",
   "449d7c48b8113f6a": "Today",
   "e5ff1b8fe8ba62ee": "Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today.",
   "afdaed9cb0f89a4b": "Reset snooze options to default",

@@ -140,6 +140,8 @@ export const SnoozePresetSetting = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("at"),
     day: SnoozePresetDay,
+    /** A Today preset can fall back to tomorrow once its local time has passed. */
+    orTomorrow: Schema.optionalKey(Schema.Literal(true)),
     time: Schema.String.check(Schema.isPattern(/^([01]\d|2[0-3]):[0-5]\d$/)),
   }),
 ]);

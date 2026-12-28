@@ -266,7 +266,7 @@ describe("createThreadListEnvironmentsAtom", () => {
         ],
         machine: "desktop",
         threadAutoSettleOptOut: true,
-        snoozePresets: [{ kind: "at", day: "tomorrow", time: "09:00" }],
+        snoozePresets: [{ kind: "at", day: "today", time: "09:00" }],
       });
       registry.set(
         configsAtom,
@@ -280,7 +280,7 @@ describe("createThreadListEnvironmentsAtom", () => {
         afterCapability.snoozePresetsByEnvironmentId,
       );
       expect(afterSnooze.snoozePresetsByEnvironmentId.get(hostA)).toEqual([
-        { kind: "at", day: "tomorrow", time: "09:00" },
+        { kind: "at", day: "today", time: "09:00" },
       ]);
       expect(afterSnooze.snoozePresetsByEnvironmentId.get(hostB)).toBe(
         afterCapability.snoozePresetsByEnvironmentId.get(hostB),
@@ -291,6 +291,19 @@ describe("createThreadListEnvironmentsAtom", () => {
         afterCapability.autoSettleOptOutEnvironmentIds,
       );
       expect(afterSnooze.pinReorderEnvironmentIds).toBe(afterCapability.pinReorderEnvironmentIds);
+
+      const snoozePresets = [
+        { kind: "at", day: "today", time: "09:00", orTomorrow: true },
+      ] as const;
+      const updated = new Map(registry.get(configsAtom));
+      updated.set(hostA, {
+        ...configASnooze,
+        settings: { ...configASnooze.settings, snoozePresets },
+      });
+      registry.set(configsAtom, updated);
+      expect(registry.get(environmentsAtom).snoozePresetsByEnvironmentId.get(hostA)).toEqual(
+        snoozePresets,
+      );
 
       const configASnoozeEmpty = makeConfig({
         providers: [
