@@ -324,10 +324,14 @@ function snoozePresetLabel(setting: SnoozePresetSetting, daysAhead: number, reso
   return resolve(daysAhead === 7 ? NEXT_WEEKDAY_LABELS[setting.day] : WEEKDAY_LABELS[setting.day]);
 }
 
+export function snoozePresetDay(setting: Extract<SnoozePresetSetting, { kind: "at" }>) {
+  return setting.day === "today" && setting.orTomorrow ? "next" : setting.day;
+}
+
 export function snoozePresetId(setting: SnoozePresetSetting): string {
   return setting.kind === "after"
     ? `after:${setting.minutes}`
-    : `at:${setting.day}:${setting.time}`;
+    : `at:${snoozePresetDay(setting)}:${setting.time}`;
 }
 
 // Date picks the first occurrence of a repeated local time. Once it passes, try the
@@ -354,15 +358,14 @@ export function resolveSnoozePreset(
     wake = DateTime.toDate(DateTime.makeUnsafe(now.getTime() + setting.minutes * 60_000));
   } else {
     daysAhead = snoozePresetDaysAhead(setting, now);
-    wake = snoozeDateAt(
-      now,
-      daysAhead,
-      Number(setting.time.slice(0, 2)),
-      Number(setting.time.slice(3)),
-    );
-    wake = nextSnoozeOccurrence(wake, now);
-    // A today option whose time has passed is left out until tomorrow.
-    if (wake.getTime() <= now.getTime()) return null;
+    const hour = Number(setting.time.slice(0, 2));
+    const minute = Number(setting.time.slice(3));
+    wake = nextSnoozeOccurrence(snoozeDateAt(now, daysAhead, hour, minute), now);
+    if (wake <= now) {
+      if (snoozePresetDay(setting) !== "next") return null;
+      daysAhead = 1;
+      wake = snoozeDateAt(now, daysAhead, hour, minute);
+    }
   }
   const label = snoozePresetLabel(setting, daysAhead, resolve);
   // Durations and "Next week" don't name the wake day, so a wake on another day shows it.
@@ -422,8 +425,8 @@ export function resolveSnoozePresets(
 }
 
 /**
- * A menu choice as picked. A duration re-resolves from its setting (not the deduped menu) so it
- * starts at selection. A set time keeps the shown wake, which a day change would otherwise shift.
+ * Durations and the next occurrence of a time are relative to selection. Fixed days
+ * keep the shown wake, which a day change would otherwise shift.
  */
 export function pickSnoozePreset(input: {
   readonly shown: ReadonlyArray<SnoozePreset>;
@@ -438,7 +441,9 @@ export function pickSnoozePreset(input: {
   const ahead =
     original && Date.parse(original.snoozedUntil) > input.now.getTime() ? original : undefined;
   const setting = (input.presets ?? DEFAULT_SNOOZE_PRESETS).find(
-    (candidate) => candidate.kind === "after" && snoozePresetId(candidate) === input.id,
+    (candidate) =>
+      (candidate.kind === "after" || snoozePresetDay(candidate) === "next") &&
+      snoozePresetId(candidate) === input.id,
   );
   return (
     (setting &&

@@ -8,6 +8,7 @@ import {
   canSnooze,
   effectiveSnoozed,
   hasUnseenRunFailure,
+  pickSnoozePreset,
   resolveSnoozePresets,
   threadWokeAt,
   isThreadWokeUnseen,
@@ -258,6 +259,18 @@ describe("resolveSnoozePresets", () => {
         { kind: "after", minutes: 180 },
       ]),
     ).toEqual(["In 3 hours 23:00", "In 6 hours Thu 2:00", "Tomorrow 21:00", "Next week Mon 18:00"]);
+  });
+
+  it("rolls the next occurrence over at the chosen time even when the menu was opened earlier", () => {
+    const presets = [{ kind: "at", day: "today", time: "08:00", orTomorrow: true }] as const;
+    const before = localDate(2026, 4, 8, 7, 59);
+    const at = localDate(2026, 4, 8, 8);
+    const shown = resolveSnoozePresets(before, { presets });
+    expect(shown[0]?.snoozedUntil).toBe(at.toISOString());
+    expect(pickSnoozePreset({ shown, id: shown[0]!.id, now: at, presets })?.snoozedUntil).toBe(
+      localDate(2026, 4, 9, 8).toISOString(),
+    );
+    expect(menu(localDate(2026, 4, 8, 12), presets)).toEqual(["Tomorrow 8:00"]);
   });
 
   it("drops a today preset once its time passes and moves a weekday on that day to next week", () => {

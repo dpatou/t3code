@@ -9,6 +9,7 @@ import {
 import {
   resolveSnoozePreset,
   resolveSnoozePresets,
+  snoozePresetDay,
   snoozePresetId,
 } from "@t3tools/client-runtime/state/thread-settled";
 import * as Equal from "effect/Equal";
@@ -56,8 +57,9 @@ const UNIT_LABELS: Record<DurationUnit, (values: { count: number }) => string | 
     })`${plural({ count }, { one: "day", other: "days" })}`,
 };
 
-const WHEN_LABELS: Record<"after" | "today" | "tomorrow", string | Msg> = {
+const WHEN_LABELS: Record<"after" | "next" | "today" | "tomorrow", string | Msg> = {
   after: msg({ context: "snooze for a duration, as in: In 2 hours" })`In`,
+  next: msg({ context: "snooze until the next occurrence of a time, as in: At 8:00 AM" })`At`,
   today: msg("Today"),
   tomorrow: msg("Tomorrow"),
 };
@@ -73,11 +75,11 @@ const WEEKDAY_DATES: Record<Exclude<SnoozePresetDay, "today" | "tomorrow">, Date
 };
 
 function whenLabel(
-  value: "after" | SnoozePresetDay,
+  value: "after" | "next" | SnoozePresetDay,
   resolve: (message: string | Msg) => string,
   locale: string,
 ): string {
-  if (value === "after" || value === "today" || value === "tomorrow") {
+  if (value === "after" || value === "next" || value === "today" || value === "tomorrow") {
     return resolve(WHEN_LABELS[value]);
   }
   const name = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(
@@ -85,7 +87,7 @@ function whenLabel(
   );
   return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
 }
-const WHEN_VALUES = ["after", ...SnoozePresetDay.literals] as const;
+const WHEN_VALUES = ["after", "next", ...SnoozePresetDay.literals] as const;
 
 // Offered in order when adding, skipping any already in the list.
 const ADD_CANDIDATES: ReadonlyArray<SnoozePresetSetting> = [
@@ -139,8 +141,10 @@ function withWhen(
   if (when === "after") {
     return preset.kind === "after" ? preset : { kind: "after", minutes: memory.minutes };
   }
+  const time = preset.kind === "at" ? preset.time : memory.time;
+  if (when === "next") return { kind: "at", day: "today", orTomorrow: true, time };
   if (!isSnoozePresetDay(when)) return null;
-  return { kind: "at", day: when, time: preset.kind === "at" ? preset.time : memory.time };
+  return { kind: "at", day: when, time };
 }
 
 /**
@@ -373,7 +377,7 @@ function SnoozePresetFields(props: {
   const m = useMessages();
   const locale = useLocale();
   const { preset, onChange } = props;
-  const when = preset.kind === "after" ? "after" : preset.day;
+  const when = preset.kind === "after" ? "after" : snoozePresetDay(preset);
   // Switching between a duration and a set time keeps the other kind's last value, so a
   // misclick on "When" can be undone without retyping it.
   const [memory, setMemory] = useState<KindMemory>({ minutes: 60, time: "09:00" });
@@ -413,9 +417,11 @@ function SnoozePresetFields(props: {
         />
       ) : (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">
-            {gt({ context: "before a time of day, as in: Monday at 09:00" })`at`}
-          </span>
+          {when !== "next" ? (
+            <span className="text-xs text-muted-foreground">
+              {gt({ context: "before a time of day, as in: Monday at 09:00" })`at`}
+            </span>
+          ) : null}
           <Input
             nativeInput
             size="sm"
